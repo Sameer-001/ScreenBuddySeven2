@@ -49,6 +49,7 @@ class SevenOverlayService : Service() {
     private var currentMode: BuddyMode = BuddyMode.BARBER_SEVEN
     private var isPinned: Boolean = false
     private var isMenuOpen: Boolean = false
+    private var isCareExpanded: Boolean = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val idleRunnable = object : Runnable {
@@ -60,6 +61,17 @@ class SevenOverlayService : Service() {
             }
             handler.postDelayed(this, 14000L)
         }
+    }
+
+    private val hideBadgeRunnable = Runnable {
+        modeBadge.animate()
+            .alpha(0f)
+            .setDuration(400L)
+            .withEndAction {
+                modeBadge.visibility = View.GONE
+                modeBadge.alpha = 1f
+            }
+            .start()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -181,7 +193,6 @@ class SevenOverlayService : Service() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
 
-        // Speech bubble
         speechBubble = TextView(this).apply {
             textSize = 12.5f
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -191,15 +202,14 @@ class SevenOverlayService : Service() {
         }
         container.addView(speechBubble)
 
-        // Living animated avatar view (eyes, brows, mouth & breathing)
         avatarView = LivingAvatarView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(106), dp(168)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(108), dp(164)).apply {
                 topMargin = dp(4)
             }
         }
         container.addView(avatarView)
 
-        // Compact Persona Pill
+        // Temporary Persona Badge (sticks for 3.5 seconds when summoned/switched)
         modeBadge = TextView(this).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
@@ -213,13 +223,12 @@ class SevenOverlayService : Service() {
         }
         container.addView(modeBadge)
 
-        // Expandable Action & Switcher Panel
         actionPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(10), dp(10), dp(10))
             visibility = View.GONE
             elevation = dp(6).toFloat()
-            layoutParams = LinearLayout.LayoutParams(dp(238), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(242), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(6)
             }
         }
@@ -232,17 +241,24 @@ class SevenOverlayService : Service() {
         applyBuddyMode(currentMode, announce = true)
     }
 
+    private fun showTemporaryBadge() {
+        handler.removeCallbacks(hideBadgeRunnable)
+        modeBadge.animate().cancel()
+        modeBadge.alpha = 1f
+        modeBadge.visibility = View.VISIBLE
+        handler.postDelayed(hideBadgeRunnable, 3500L)
+    }
+
     private fun applyBuddyMode(mode: BuddyMode, announce: Boolean) {
         currentMode = mode
         saveMode(mode)
 
         avatarView.setBuddyMode(mode)
         avatarView.layoutParams = (avatarView.layoutParams as LinearLayout.LayoutParams).apply {
-            width = if (mode == BuddyMode.KILLER_SEVEN) dp(104) else dp(106)
-            height = if (mode == BuddyMode.KILLER_SEVEN) dp(184) else dp(164)
+            width = if (mode == BuddyMode.KILLER_SEVEN) dp(116) else dp(106)
+            height = if (mode == BuddyMode.KILLER_SEVEN) dp(152) else dp(164)
         }
 
-        // Style speech bubble
         speechBubble.background = GradientDrawable().apply {
             setColor(mode.bubbleBgColor)
             cornerRadius = dp(14).toFloat()
@@ -250,13 +266,13 @@ class SevenOverlayService : Service() {
         }
         speechBubble.setTextColor(mode.bubbleTextColor)
 
-        // Style badge
-        modeBadge.text = if (mode == BuddyMode.BARBER_SEVEN) "✂️ Barber Seven" else "🗡️ Killer Seven"
+        modeBadge.text = if (mode == BuddyMode.BARBER_SEVEN) "✂️ Barber Seven" else "🗡️ Shadow Killer Seven"
         modeBadge.background = GradientDrawable().apply {
             setColor(mode.accentColor)
             cornerRadius = dp(10).toFloat()
         }
         modeBadge.setTextColor(Color.WHITE)
+        showTemporaryBadge()
 
         rebuildActionPanel()
         playSwitchAnimation()
@@ -284,7 +300,7 @@ class SevenOverlayService : Service() {
     private fun rebuildActionPanel() {
         actionPanel.removeAllViews()
         actionPanel.background = GradientDrawable().apply {
-            setColor(0xF0111827.toInt())
+            setColor(0xF2111827.toInt())
             cornerRadius = dp(14).toFloat()
             setStroke(dp(2), currentMode.accentColor)
         }
@@ -305,6 +321,7 @@ class SevenOverlayService : Service() {
         }
         actionPanel.addView(sub)
 
+        // 1. Switch Buddy Button
         val switchBtn = createPanelButton(
             label = if (currentMode == BuddyMode.BARBER_SEVEN) {
                 "🔄 Switch to Shadow Killer Seven"
@@ -317,6 +334,7 @@ class SevenOverlayService : Service() {
         }
         actionPanel.addView(switchBtn)
 
+        // 2. Signature Bio Actions
         for (action in BuddyRepository.getActions(currentMode)) {
             val btn = createPanelButton(action.label, 0xFF1F2937.toInt()) {
                 isMenuOpen = false
@@ -326,13 +344,52 @@ class SevenOverlayService : Service() {
             actionPanel.addView(btn)
         }
 
+        // 3. Enclosed Collapsible Care & Wellness Tab (prevents menu clutter)
+        val careToggleBtn = createPanelButton(
+            label = if (isCareExpanded) "💚 Care & Reminders ▴" else "💚 Care & Reminders ▾",
+            bgColor = 0xFF065F46.toInt()
+        ) {
+            isCareExpanded = !isCareExpanded
+            rebuildActionPanel()
+        }
+        actionPanel.addView(careToggleBtn)
+
+        if (isCareExpanded) {
+            val careContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(6), dp(4), dp(6), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(0xFF0B2922.toInt())
+                    cornerRadius = dp(8).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(3)
+                }
+            }
+
+            for (careAction in BuddyRepository.getCareActions(currentMode)) {
+                val subBtn = createPanelButton(careAction.label, 0xFF134E4A.toInt()) {
+                    isMenuOpen = false
+                    isCareExpanded = false
+                    actionPanel.visibility = View.GONE
+                    runBuddyAction(careAction)
+                }
+                careContainer.addView(subBtn)
+            }
+            actionPanel.addView(careContainer)
+        }
+
+        // 4. Utility Row (Pin, Talk, Hide)
         val utilityRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = dp(4)
+                topMargin = dp(6)
             }
         }
 
@@ -451,6 +508,7 @@ class SevenOverlayService : Service() {
                             )
                             rebuildActionPanel()
                         } else {
+                            isCareExpanded = false
                             avatarView.setSpeaking(false)
                         }
                     }
@@ -465,7 +523,6 @@ class SevenOverlayService : Service() {
         speechBubble.text = line.text
         speechBubble.visibility = View.VISIBLE
 
-        // Set facial expression, gaze direction & start lip-sync mouth movement
         avatarView.setExpression(
             newEmotion = line.emotion,
             lookX = line.lookX,
@@ -476,14 +533,12 @@ class SevenOverlayService : Service() {
         handler.removeCallbacks(stopMouthRunnable)
         handler.removeCallbacks(hideSpeechRunnable)
 
-        // Stop mouth flapping slightly before bubble fades so final facial expression holds cleanly
         val speakDuration = (durationMs * 0.65f).toLong().coerceAtLeast(1400L)
         handler.postDelayed(stopMouthRunnable, speakDuration)
         handler.postDelayed(hideSpeechRunnable, durationMs)
     }
 
     private val stopMouthRunnable = Runnable {
-        // Keep the emotion face for a beat while closing the mouth
         avatarView.setExpression(
             newEmotion = FacialEmotion.NEUTRAL,
             lookX = 0f,
