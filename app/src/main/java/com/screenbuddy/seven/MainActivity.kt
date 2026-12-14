@@ -82,17 +82,11 @@ class MainActivity : AppCompatActivity() {
 
         barberCard = buildPersonaCard(
             mode = BuddyMode.BARBER_SEVEN,
-            bioHighlights = "• Qi-Controlled Scissors
-• Gai-Ba Egg Morph
-• Solid as Gold: 7-Day Lock
-• Da Bo J Salon Banter"
+            bioHighlights = "• Qi-Controlled Scissors\n• Gai-Ba Egg Morph\n• Solid as Gold: 7-Day Lock\n• Da Bo J Salon Banter"
         )
         killerCard = buildPersonaCard(
             mode = BuddyMode.KILLER_SEVEN,
-            bioHighlights = "• Thousand Demon Daggers
-• Xuanwu Rank #1 Aura
-• Instinct Mode Speed
-• Ancient Dark Ice"
+            bioHighlights = "• Thousand Demon Daggers\n• Xuanwu Rank #1 Aura\n• Instinct Mode Speed\n• Ancient Dark Ice"
         )
 
         val leftParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
