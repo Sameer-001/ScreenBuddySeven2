@@ -33,20 +33,21 @@ enum class BuddyMode(
 }
 
 enum class FacialEmotion {
-    NEUTRAL,       // Deadpan half-lidded stare, slight frown
-    SMUG_GRIN,     // Cocky eyebrow raise + wide grin (5 copper coins / styling bragging)
-    BROKE_PANIC,   // Wide eyes, raised worried brows, wavy/open sweat-drop mouth (Dai Bo rent / angry bride)
-    LOVE_STRUCK,   // Soft brows, dreamy glancing eyes, blushing smile (Thirteen!)
-    HUNGRY_DROOL,  // Sparkling eyes looking up/side, open happy mouth (beef offal soup)
-    BATTLE_FIERCE, // Steep V-brows, sharp narrowed eyes, clenched grit/smirk (Qi scissors / Demon Daggers)
-    COLD_ASSASSIN  // Shadowed ruthless glare, glowing red/gold iris shift, cold line mouth (Xuanwu #1)
+    NEUTRAL,
+    SMUG_GRIN,
+    BROKE_PANIC,
+    LOVE_STRUCK,
+    HUNGRY_DROOL,
+    BATTLE_FIERCE,
+    COLD_ASSASSIN,
+    WARM_CARE
 }
 
 data class BuddyLine(
     val text: String,
     val emotion: FacialEmotion,
-    val lookX: Float = 0f, // -1f (left) to +1f (right)
-    val lookY: Float = 0f  // -1f (up) to +1f (down)
+    val lookX: Float = 0f,
+    val lookY: Float = 0f
 )
 
 data class BuddyAction(
@@ -64,6 +65,10 @@ object BuddyRepository {
 
     fun getActions(mode: BuddyMode): List<BuddyAction> {
         return if (mode == BuddyMode.BARBER_SEVEN) barberActions else killerActions
+    }
+
+    fun getCareActions(mode: BuddyMode): List<BuddyAction> {
+        return if (mode == BuddyMode.BARBER_SEVEN) barberCareActions else killerCareActions
     }
 
     private val barberLines = listOf(
@@ -92,28 +97,22 @@ object BuddyRepository {
             lookY = -0.55f
         ),
         BuddyLine(
-            text = "If an angry bride shows up, tell her I didn't mean to cut the groom's hair too!",
-            emotion = FacialEmotion.BROKE_PANIC,
-            lookX = 0.5f,
-            lookY = 0.1f
-        ),
-        BuddyLine(
             text = "Steaming beef offal soup sounds amazing right now... keep tapping, I got your back.",
             emotion = FacialEmotion.HUNGRY_DROOL,
             lookX = 0.3f,
             lookY = -0.45f
         ),
         BuddyLine(
-            text = "I never finish a hit—mostly because everyone ends up needing a haircut instead.",
-            emotion = FacialEmotion.SMUG_GRIN,
-            lookX = -0.2f,
-            lookY = 0f
-        ),
-        BuddyLine(
             text = "Thirteen hasn't dropped by the salon today... wait, why am I checking the door?!",
             emotion = FacialEmotion.LOVE_STRUCK,
             lookX = 0.55f,
             lookY = 0.05f
+        ),
+        BuddyLine(
+            text = "Hey, don't forget to sip some water—even top hairdressers need hydration!",
+            emotion = FacialEmotion.WARM_CARE,
+            lookX = 0.15f,
+            lookY = 0.1f
         )
     )
 
@@ -137,22 +136,16 @@ object BuddyRepository {
             lookY = -0.1f
         ),
         BuddyLine(
-            text = "Do not stand in my way unless you wish to test the edge of the Demon Daggers.",
-            emotion = FacialEmotion.BATTLE_FIERCE,
-            lookX = 0f,
-            lookY = 0.1f
-        ),
-        BuddyLine(
-            text = "Amnesia hid the past, not the instinct. Nothing on this screen escapes my sight.",
-            emotion = FacialEmotion.COLD_ASSASSIN,
-            lookX = -0.45f,
-            lookY = 0.15f
-        ),
-        BuddyLine(
             text = "I protect Chicken Island now. Touch it, and Xuanwu's #1 returns.",
             emotion = FacialEmotion.BATTLE_FIERCE,
             lookX = 0.2f,
             lookY = 0f
+        ),
+        BuddyLine(
+            text = "A warrior who neglects water and rest dulls their own blade. Drink some water.",
+            emotion = FacialEmotion.WARM_CARE,
+            lookX = 0f,
+            lookY = 0.1f
         )
     )
 
@@ -237,6 +230,92 @@ object BuddyRepository {
                 text = "I am the strongest assassin of Xuanwu. Step aside.",
                 emotion = FacialEmotion.BATTLE_FIERCE,
                 lookX = 0f,
+                lookY = 0f
+            )
+        )
+    )
+
+    private val barberCareActions = listOf(
+        BuddyAction(
+            label = "💧 Drink Water Reminder",
+            animationType = "HOP_CHOP",
+            line = BuddyLine(
+                text = "Water break! Grab a glass right now—your brain runs way smoother hydrated!",
+                emotion = FacialEmotion.WARM_CARE,
+                lookX = 0.2f,
+                lookY = 0.1f
+            )
+        ),
+        BuddyAction(
+            label = "🧘 Stretch Shoulders & Back",
+            animationType = "BOUNCE_MORPH",
+            line = BuddyLine(
+                text = "Stand up and stretch your arms high! Even Dai Bo stretches between salon shifts!",
+                emotion = FacialEmotion.SMUG_GRIN,
+                lookX = 0f,
+                lookY = -0.35f
+            )
+        ),
+        BuddyAction(
+            label = "👀 20-20-20 Eye Rest",
+            animationType = "SHAKE_GUARD",
+            line = BuddyLine(
+                text = "Look away from the phone for 20 seconds—I'll guard your screen while your eyes rest!",
+                emotion = FacialEmotion.WARM_CARE,
+                lookX = -0.3f,
+                lookY = 0f
+            )
+        ),
+        BuddyAction(
+            label = "🍲 Eat & Recharge Check",
+            animationType = "HOP_CHOP",
+            line = BuddyLine(
+                text = "Have you eaten properly today? Don't skip meals—grab something warm and recharge!",
+                emotion = FacialEmotion.HUNGRY_DROOL,
+                lookX = 0.25f,
+                lookY = -0.15f
+            )
+        )
+    )
+
+    private val killerCareActions = listOf(
+        BuddyAction(
+            label = "💧 Drink Water Reminder",
+            animationType = "AURA_PULSE",
+            line = BuddyLine(
+                text = "Drink water now. Even Xuanwu's #1 cannot fight at peak strength while dehydrated.",
+                emotion = FacialEmotion.WARM_CARE,
+                lookX = 0f,
+                lookY = 0.1f
+            )
+        ),
+        BuddyAction(
+            label = "🧘 Loosen Tension & Stretch",
+            animationType = "FLASH_STEP",
+            line = BuddyLine(
+                text = "Unclench your jaw, drop your shoulders, and stretch your spine. Stay agile.",
+                emotion = FacialEmotion.WARM_CARE,
+                lookX = -0.2f,
+                lookY = -0.2f
+            )
+        ),
+        BuddyAction(
+            label = "👀 Rest Your Eyes",
+            animationType = "AURA_PULSE",
+            line = BuddyLine(
+                text = "Close your eyes for a breath. I will watch the shadows until you return.",
+                emotion = FacialEmotion.COLD_ASSASSIN,
+                lookX = 0f,
+                lookY = 0f
+            )
+        ),
+        BuddyAction(
+            label = "🍲 Fuel & Recovery",
+            animationType = "SHAKE_GUARD",
+            line = BuddyLine(
+                text = "Eat a proper meal and rest when needed. Strength comes from discipline.",
+                emotion = FacialEmotion.WARM_CARE,
+                lookX = 0.2f,
                 lookY = 0f
             )
         )
