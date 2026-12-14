@@ -51,6 +51,7 @@ data class BuddyLine(
 )
 
 data class BuddyAction(
+    val id: String,
     val label: String,
     val animationType: String,
     val line: BuddyLine
@@ -69,6 +70,10 @@ object BuddyRepository {
 
     fun getCareActions(mode: BuddyMode): List<BuddyAction> {
         return if (mode == BuddyMode.BARBER_SEVEN) barberCareActions else killerCareActions
+    }
+
+    fun findActionById(mode: BuddyMode, actionId: String): BuddyAction? {
+        return (getActions(mode) + getCareActions(mode)).find { it.id == actionId }
     }
 
     private val barberLines = listOf(
@@ -151,6 +156,7 @@ object BuddyRepository {
 
     private val barberActions = listOf(
         BuddyAction(
+            id = "b_scissors",
             label = "✂️ Qi-Controlled Scissors",
             animationType = "SPIN_DASH",
             line = BuddyLine(
@@ -161,6 +167,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "b_gaiba",
             label = "🥚 Gai-Ba Egg Transform",
             animationType = "BOUNCE_MORPH",
             line = BuddyLine(
@@ -171,6 +178,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "b_lock",
             label = "🛡️ Solid as Gold: 7-Day Lock",
             animationType = "SHAKE_GUARD",
             line = BuddyLine(
@@ -181,6 +189,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "b_haircut",
             label = "💇‍♂️ Gag Haircut Special",
             animationType = "HOP_CHOP",
             line = BuddyLine(
@@ -194,6 +203,7 @@ object BuddyRepository {
 
     private val killerActions = listOf(
         BuddyAction(
+            id = "k_daggers",
             label = "🗡️ Thousand Demon Daggers",
             animationType = "SLASH_BURST",
             line = BuddyLine(
@@ -204,6 +214,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "k_instinct",
             label = "👁️ Instinct Mode Step",
             animationType = "FLASH_STEP",
             line = BuddyLine(
@@ -214,6 +225,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "k_ice",
             label = "❄️ Ancient Dark Ice Surge",
             animationType = "AURA_PULSE",
             line = BuddyLine(
@@ -224,6 +236,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "k_stance",
             label = "⚔️ Xuanwu #1 Stance",
             animationType = "SPIN_DASH",
             line = BuddyLine(
@@ -237,6 +250,7 @@ object BuddyRepository {
 
     private val barberCareActions = listOf(
         BuddyAction(
+            id = "bc_water",
             label = "💧 Drink Water Reminder",
             animationType = "HOP_CHOP",
             line = BuddyLine(
@@ -247,6 +261,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "bc_stretch",
             label = "🧘 Stretch Shoulders & Back",
             animationType = "BOUNCE_MORPH",
             line = BuddyLine(
@@ -257,6 +272,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "bc_eyes",
             label = "👀 20-20-20 Eye Rest",
             animationType = "SHAKE_GUARD",
             line = BuddyLine(
@@ -267,6 +283,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "bc_meal",
             label = "🍲 Eat & Recharge Check",
             animationType = "HOP_CHOP",
             line = BuddyLine(
@@ -280,6 +297,7 @@ object BuddyRepository {
 
     private val killerCareActions = listOf(
         BuddyAction(
+            id = "kc_water",
             label = "💧 Drink Water Reminder",
             animationType = "AURA_PULSE",
             line = BuddyLine(
@@ -290,6 +308,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "kc_stretch",
             label = "🧘 Loosen Tension & Stretch",
             animationType = "FLASH_STEP",
             line = BuddyLine(
@@ -300,6 +319,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "kc_eyes",
             label = "👀 Rest Your Eyes",
             animationType = "AURA_PULSE",
             line = BuddyLine(
@@ -310,6 +330,7 @@ object BuddyRepository {
             )
         ),
         BuddyAction(
+            id = "kc_meal",
             label = "🍲 Fuel & Recovery",
             animationType = "SHAKE_GUARD",
             line = BuddyLine(

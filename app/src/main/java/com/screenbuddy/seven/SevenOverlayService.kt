@@ -34,7 +34,16 @@ class SevenOverlayService : Service() {
         const val ACTION_START = "com.screenbuddy.seven.START"
         const val ACTION_STOP = "com.screenbuddy.seven.STOP"
         const val ACTION_SWITCH_BUDDY = "com.screenbuddy.seven.SWITCH_BUDDY"
+        const val ACTION_UPDATE_SIZE = "com.screenbuddy.seven.UPDATE_SIZE"
+        const val ACTION_TRIGGER_ACTION = "com.screenbuddy.seven.TRIGGER_ACTION"
+        const val ACTION_TRIGGER_REMINDER = "com.screenbuddy.seven.TRIGGER_REMINDER"
+        const val ACTION_RANDOM_TALK = "com.screenbuddy.seven.RANDOM_TALK"
+        const val ACTION_TOGGLE_PIN = "com.screenbuddy.seven.TOGGLE_PIN"
+
         const val EXTRA_BUDDY_ID = "extra_buddy_id"
+        const val EXTRA_ACTION_ID = "extra_action_id"
+        const val EXTRA_SCALE = "extra_scale"
+
         private const val CHANNEL_ID = "seven_buddy_channel"
         private const val NOTIF_ID = 707
     }
@@ -43,23 +52,24 @@ class SevenOverlayService : Service() {
     private var rootContainer: LinearLayout? = null
     private lateinit var avatarView: LivingAvatarView
     private lateinit var speechBubble: TextView
-    private lateinit var actionPanel: LinearLayout
     private lateinit var modeBadge: TextView
+    private lateinit var reminderCard: LinearLayout
+    private lateinit var reminderTitleText: TextView
 
     private var currentMode: BuddyMode = BuddyMode.BARBER_SEVEN
+    private var currentScale: Float = 1.0f
     private var isPinned: Boolean = false
-    private var isMenuOpen: Boolean = false
-    private var isCareExpanded: Boolean = false
+    private var activeReminderId: Int = -1
 
     private val handler = Handler(Looper.getMainLooper())
     private val idleRunnable = object : Runnable {
         override fun run() {
-            if (!isMenuOpen) {
+            if (activeReminderId == -1) {
                 val line = BuddyRepository.getRandomLine(currentMode)
                 showExpressiveLine(line, 4600L)
                 playIdleBob()
             }
-            handler.postDelayed(this, 14000L)
+            handler.postDelayed(this, 16000L)
         }
     }
 
@@ -79,11 +89,11 @@ class SevenOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        loadSavedMode()
+        loadPrefs()
         startForegroundSafely()
         createOverlayView()
         avatarView.startAnimationLoop()
-        handler.postDelayed(idleRunnable, 3500L)
+        handler.postDelayed(idleRunnable, 4000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -101,14 +111,62 @@ class SevenOverlayService : Service() {
                 }
                 applyBuddyMode(nextMode, announce = true)
             }
+            ACTION_UPDATE_SIZE -> {
+                val scale = intent.getFloatExtra(EXTRA_SCALE, loadSavedScale())
+                applyAvatarScale(scale)
+            }
+            ACTION_TRIGGER_ACTION -> {
+                val actionId = intent.getStringExtra(EXTRA_ACTION_ID)
+                if (actionId != null) {
+                    val act = BuddyRepository.findActionById(currentMode, actionId)
+                    if (act != null) {
+                        runBuddyAction(act)
+                    }
+                }
+            }
+            ACTION_RANDOM_TALK -> {
+                showExpressiveLine(BuddyRepository.getRandomLine(currentMode), 4500L)
+                playIdleBob()
+            }
+            ACTION_TOGGLE_PIN -> {
+                isPinned = !isPinned
+                getSharedPreferences("seven_prefs", Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("is_pinned", isPinned)
+                    .apply()
+                showExpressiveLine(
+                    BuddyLine(
+                        text = if (isPinned) "Position locked!" else "Free drag unlocked!",
+                        emotion = FacialEmotion.SMUG_GRIN,
+                        lookX = 0f,
+                        lookY = -0.2f
+                    ),
+                    2400L
+                )
+            }
+            ACTION_TRIGGER_REMINDER -> {
+                val remId = intent.getIntExtra(ReminderAlarmReceiver.EXTRA_REMINDER_ID, -1)
+                val remTitle = intent.getStringExtra(ReminderAlarmReceiver.EXTRA_REMINDER_TITLE) ?: "Reminder!"
+                if (remId != -1) {
+                    presentReminderOnScreen(remId, remTitle)
+                }
+            }
         }
         return START_STICKY
     }
 
-    private fun loadSavedMode() {
+    private fun loadPrefs() {
         val prefs = getSharedPreferences("seven_prefs", Context.MODE_PRIVATE)
         val savedId = prefs.getString("buddy_mode", BuddyMode.BARBER_SEVEN.id)
         currentMode = BuddyMode.values().find { it.id == savedId } ?: BuddyMode.BARBER_SEVEN
+        currentScale = prefs.getFloat("avatar_scale", 1.0f).coerceIn(0.6f, 1.6f)
+        isPinned = prefs.getBoolean("is_pinned", false)
+    }
+
+    private fun loadSavedScale(): Float {
+        return getSharedPreferences("seven_prefs", Context.MODE_PRIVATE)
+            .getFloat("avatar_scale", 1.0f)
+            .coerceIn(0.6f, 1.6f)
     }
 
     private fun saveMode(mode: BuddyMode) {
@@ -152,7 +210,7 @@ class SevenOverlayService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("ScreenBuddy: ${currentMode.title}")
-            .setContentText("Tap buddy on screen for actions or switch persona.")
+            .setContentText("Tap buddy on screen to chat, or open app for controls & reminders.")
             .setContentIntent(openIntent)
             .addAction(0, "Switch Buddy", switchIntent)
             .setOngoing(true)
@@ -184,7 +242,7 @@ class SevenOverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dp(24)
-            y = dp(180)
+            y = dp(170)
         }
 
         val container = LinearLayout(this).apply {
@@ -193,6 +251,7 @@ class SevenOverlayService : Service() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
 
+        // Speech bubble
         speechBubble = TextView(this).apply {
             textSize = 12.5f
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -202,13 +261,15 @@ class SevenOverlayService : Service() {
         }
         container.addView(speechBubble)
 
+        // Living animated avatar view (clean — NO menu below it when tapped!)
         avatarView = LivingAvatarView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(108), dp(164)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(106), dp(164)).apply {
                 topMargin = dp(4)
             }
         }
         container.addView(avatarView)
 
+        // Temporary Persona Name Badge (auto-hides after 3.5 seconds)
         modeBadge = TextView(this).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
@@ -222,22 +283,161 @@ class SevenOverlayService : Service() {
         }
         container.addView(modeBadge)
 
-        actionPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            visibility = View.GONE
-            elevation = dp(6).toFloat()
-            layoutParams = LinearLayout.LayoutParams(dp(242), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(6)
-            }
-        }
-        container.addView(actionPanel)
+        // Reminder Alert Card (ONLY appears when a scheduled reminder triggers!)
+        reminderCard = buildReminderAlertCard()
+        container.addView(reminderCard)
 
         setupDragAndTap(avatarView, params, container)
 
         rootContainer = container
         windowManager.addView(container, params)
         applyBuddyMode(currentMode, announce = true)
+    }
+
+    private fun buildReminderAlertCard(): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            visibility = View.GONE
+            elevation = dp(6).toFloat()
+            background = GradientDrawable().apply {
+                setColor(0xF5111827.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(2), 0xFFF59E0B.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(225), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+            }
+        }
+
+        val badge = TextView(this).apply {
+            text = "⏰ REMINDER"
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFBBF24.toInt())
+        }
+        card.addView(badge)
+
+        reminderTitleText = TextView(this).apply {
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        card.addView(reminderTitleText)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val snoozeBtn = TextView(this).apply {
+            text = "💤 Snooze 5m"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = GradientDrawable().apply {
+                setColor(0xFF374151.toInt())
+                cornerRadius = dp(8).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(4)
+            }
+            setOnClickListener {
+                if (activeReminderId != -1) {
+                    ReminderManager.snoozeReminder(this@SevenOverlayService, activeReminderId, 5)
+                    activeReminderId = -1
+                    reminderCard.visibility = View.GONE
+                    showExpressiveLine(
+                        BuddyLine(
+                            text = "Got it! I'll remind you again in 5 minutes.",
+                            emotion = FacialEmotion.SMUG_GRIN,
+                            lookX = 0.2f,
+                            lookY = -0.1f
+                        ),
+                        3000L
+                    )
+                }
+            }
+        }
+
+        val completeBtn = TextView(this).apply {
+            text = "✅ Complete"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = GradientDrawable().apply {
+                setColor(0xFF059669.toInt())
+                cornerRadius = dp(8).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4)
+            }
+            setOnClickListener {
+                if (activeReminderId != -1) {
+                    ReminderManager.completeAndRemoveReminder(this@SevenOverlayService, activeReminderId)
+                    activeReminderId = -1
+                    reminderCard.visibility = View.GONE
+                    // Notify MainActivity if open so list updates immediately
+                    sendBroadcast(Intent("com.screenbuddy.seven.REMINDERS_CHANGED"))
+                    showExpressiveLine(
+                        BuddyLine(
+                            text = "Task completed and cleared! Nicely done!",
+                            emotion = FacialEmotion.WARM_CARE,
+                            lookX = 0f,
+                            lookY = 0f
+                        ),
+                        3200L
+                    )
+                }
+            }
+        }
+
+        btnRow.addView(snoozeBtn)
+        btnRow.addView(completeBtn)
+        card.addView(btnRow)
+        return card
+    }
+
+    private fun presentReminderOnScreen(reminderId: Int, title: String) {
+        activeReminderId = reminderId
+        reminderTitleText.text = title
+        reminderCard.visibility = View.VISIBLE
+
+        val alertMsg = if (currentMode == BuddyMode.BARBER_SEVEN) {
+            "Hey! Time for your reminder: $title"
+        } else {
+            "Attention. Scheduled objective due now: $title"
+        }
+
+        showExpressiveLine(
+            BuddyLine(
+                text = alertMsg,
+                emotion = if (currentMode == BuddyMode.BARBER_SEVEN) FacialEmotion.BROKE_PANIC else FacialEmotion.BATTLE_FIERCE,
+                lookX = 0f,
+                lookY = 0.2f
+            ),
+            9000L
+        )
+        playSwitchAnimation()
+    }
+
+    private fun applyAvatarScale(scale: Float) {
+        currentScale = scale.coerceIn(0.6f, 1.6f)
+        val baseW = if (currentMode == BuddyMode.KILLER_SEVEN) 116 else 106
+        val baseH = if (currentMode == BuddyMode.KILLER_SEVEN) 152 else 164
+        avatarView.layoutParams = (avatarView.layoutParams as LinearLayout.LayoutParams).apply {
+            width = dp((baseW * currentScale).toInt())
+            height = dp((baseH * currentScale).toInt())
+        }
+        avatarView.requestLayout()
     }
 
     private fun showTemporaryBadge() {
@@ -253,10 +453,7 @@ class SevenOverlayService : Service() {
         saveMode(mode)
 
         avatarView.setBuddyMode(mode)
-        avatarView.layoutParams = (avatarView.layoutParams as LinearLayout.LayoutParams).apply {
-            width = if (mode == BuddyMode.KILLER_SEVEN) dp(116) else dp(106)
-            height = if (mode == BuddyMode.KILLER_SEVEN) dp(152) else dp(164)
-        }
+        applyAvatarScale(currentScale)
 
         speechBubble.background = GradientDrawable().apply {
             setColor(mode.bubbleBgColor)
@@ -273,7 +470,6 @@ class SevenOverlayService : Service() {
         modeBadge.setTextColor(Color.WHITE)
         showTemporaryBadge()
 
-        rebuildActionPanel()
         playSwitchAnimation()
 
         if (announce) {
@@ -293,166 +489,6 @@ class SevenOverlayService : Service() {
                 )
             }
             showExpressiveLine(introLine, 4200L)
-        }
-    }
-
-    private fun rebuildActionPanel() {
-        actionPanel.removeAllViews()
-        actionPanel.background = GradientDrawable().apply {
-            setColor(0xF2111827.toInt())
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(2), currentMode.accentColor)
-        }
-
-        val header = TextView(this).apply {
-            text = currentMode.title
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        }
-        actionPanel.addView(header)
-
-        val sub = TextView(this).apply {
-            text = currentMode.subtitle
-            textSize = 10.5f
-            setTextColor(0xFF9CA3AF.toInt())
-            setPadding(0, 0, 0, dp(6))
-        }
-        actionPanel.addView(sub)
-
-        val switchBtn = createPanelButton(
-            label = if (currentMode == BuddyMode.BARBER_SEVEN) {
-                "🔄 Switch to Shadow Killer Seven"
-            } else {
-                "🔄 Switch to Barber Seven"
-            },
-            bgColor = currentMode.accentColor
-        ) {
-            applyBuddyMode(toggleMode(), announce = true)
-        }
-        actionPanel.addView(switchBtn)
-
-        for (action in BuddyRepository.getActions(currentMode)) {
-            val btn = createPanelButton(action.label, 0xFF1F2937.toInt()) {
-                isMenuOpen = false
-                actionPanel.visibility = View.GONE
-                runBuddyAction(action)
-            }
-            actionPanel.addView(btn)
-        }
-
-        val careToggleBtn = createPanelButton(
-            label = if (isCareExpanded) "💚 Care & Reminders ▴" else "💚 Care & Reminders ▾",
-            bgColor = 0xFF065F46.toInt()
-        ) {
-            isCareExpanded = !isCareExpanded
-            rebuildActionPanel()
-        }
-        actionPanel.addView(careToggleBtn)
-
-        if (isCareExpanded) {
-            val careContainer = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(6), dp(4), dp(6), dp(6))
-                background = GradientDrawable().apply {
-                    setColor(0xFF0B2922.toInt())
-                    cornerRadius = dp(8).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    topMargin = dp(3)
-                }
-            }
-
-            for (careAction in BuddyRepository.getCareActions(currentMode)) {
-                val subBtn = createPanelButton(careAction.label, 0xFF134E4A.toInt()) {
-                    isMenuOpen = false
-                    isCareExpanded = false
-                    actionPanel.visibility = View.GONE
-                    runBuddyAction(careAction)
-                }
-                careContainer.addView(subBtn)
-            }
-            actionPanel.addView(careContainer)
-        }
-
-        val utilityRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(6)
-            }
-        }
-
-        val pinBtn = createSmallRowButton(if (isPinned) "📌 Pinned" else "📍 Free Move") {
-            isPinned = !isPinned
-            rebuildActionPanel()
-            showExpressiveLine(
-                BuddyLine(
-                    text = if (isPinned) "Pinned in place!" else "Free drag unlocked!",
-                    emotion = FacialEmotion.SMUG_GRIN,
-                    lookX = 0f,
-                    lookY = -0.2f
-                ),
-                2200L
-            )
-        }
-
-        val talkBtn = createSmallRowButton("💬 Talk") {
-            isMenuOpen = false
-            actionPanel.visibility = View.GONE
-            showExpressiveLine(BuddyRepository.getRandomLine(currentMode), 4500L)
-        }
-
-        val closeBtn = createSmallRowButton("✖ Hide") {
-            stopSelf()
-        }
-
-        utilityRow.addView(pinBtn)
-        utilityRow.addView(talkBtn)
-        utilityRow.addView(closeBtn)
-        actionPanel.addView(utilityRow)
-    }
-
-    private fun createPanelButton(label: String, bgColor: Int, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = GradientDrawable().apply {
-                setColor(bgColor)
-                cornerRadius = dp(8).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(4)
-            }
-            setOnClickListener { onClick() }
-        }
-    }
-
-    private fun createSmallRowButton(label: String, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
-            textSize = 10.5f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFE5E7EB.toInt())
-            setPadding(dp(4), dp(6), dp(4), dp(6))
-            background = GradientDrawable().apply {
-                setColor(0xFF374151.toInt())
-                cornerRadius = dp(8).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(3)
-            }
-            setOnClickListener { onClick() }
         }
     }
 
@@ -492,20 +528,9 @@ class SevenOverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        isMenuOpen = !isMenuOpen
-                        actionPanel.visibility = if (isMenuOpen) View.VISIBLE else View.GONE
-                        if (isMenuOpen) {
-                            avatarView.setExpression(
-                                newEmotion = if (currentMode == BuddyMode.BARBER_SEVEN) FacialEmotion.SMUG_GRIN else FacialEmotion.COLD_ASSASSIN,
-                                lookX = 0f,
-                                lookY = 0.35f,
-                                speaking = false
-                            )
-                            rebuildActionPanel()
-                        } else {
-                            isCareExpanded = false
-                            avatarView.setSpeaking(false)
-                        }
+                        // Tapping the avatar simply makes Seven speak a random bio line & animate his face (no menu popup under avatar!)
+                        showExpressiveLine(BuddyRepository.getRandomLine(currentMode), 4200L)
+                        playIdleBob()
                     }
                     true
                 }
