@@ -56,22 +56,20 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(28), dp(20), dp(28))
         }
 
-        // Title
         root.addView(TextView(this).apply {
-            text = "Scissor Seven • Screen Buddy"
+            text = "Scissor Seven • Living Buddy"
             textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         })
 
         root.addView(TextView(this).apply {
-            text = "Choose your active companion persona. You can also switch anytime directly from the floating buddy menu."
+            text = "Choose your active companion persona. Seven blinks, tracks gaze, and animates his eyebrows & mouth to match every line."
             textSize = 13.5f
             setTextColor(0xFF9CA3AF.toInt())
             setPadding(0, dp(6), 0, dp(18))
         })
 
-        // Persona Cards Row
         val cardsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -82,11 +80,11 @@ class MainActivity : AppCompatActivity() {
 
         barberCard = buildPersonaCard(
             mode = BuddyMode.BARBER_SEVEN,
-            bioHighlights = "• Qi-Controlled Scissors\n• Gai-Ba Egg Morph\n• Solid as Gold: 7-Day Lock\n• Da Bo J Salon Banter"
+            bioHighlights = "• Qi-Controlled Scissors\n• Gai-Ba Egg Morph\n• Solid as Gold: 7-Day Lock\n• Expressive Face & Lip-Sync"
         )
         killerCard = buildPersonaCard(
             mode = BuddyMode.KILLER_SEVEN,
-            bioHighlights = "• Thousand Demon Daggers\n• Xuanwu Rank #1 Aura\n• Instinct Mode Speed\n• Ancient Dark Ice"
+            bioHighlights = "• Thousand Demon Daggers\n• Xuanwu Rank #1 Aura\n• Instinct Mode Red Glint\n• Ancient Dark Ice"
         )
 
         val leftParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -101,7 +99,6 @@ class MainActivity : AppCompatActivity() {
 
         refreshCardSelection()
 
-        // Launch Buddy Button
         val launchBtn = Button(this).apply {
             text = "Summon Seven on Screen"
             textSize = 15f
@@ -123,7 +120,6 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(launchBtn)
 
-        // Quick Switch Running Buddy Button
         val switchBtn = Button(this).apply {
             text = "Switch Active Persona Now"
             textSize = 14f
@@ -158,7 +154,6 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(switchBtn)
 
-        // Stop Buddy Button
         val stopBtn = Button(this).apply {
             text = "Dismiss Buddy"
             textSize = 14f
@@ -192,7 +187,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(12), dp(14), dp(12), dp(14))
 
             addView(ImageView(this@MainActivity).apply {
-                setImageResource(mode.avatarResId)
+                setImageResource(mode.previewResId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 layoutParams = LinearLayout.LayoutParams(dp(96), dp(120))
             })

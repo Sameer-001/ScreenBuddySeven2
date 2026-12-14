@@ -23,7 +23,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -42,7 +41,7 @@ class SevenOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private var rootContainer: LinearLayout? = null
-    private lateinit var avatarView: ImageView
+    private lateinit var avatarView: LivingAvatarView
     private lateinit var speechBubble: TextView
     private lateinit var actionPanel: LinearLayout
     private lateinit var modeBadge: TextView
@@ -55,10 +54,11 @@ class SevenOverlayService : Service() {
     private val idleRunnable = object : Runnable {
         override fun run() {
             if (!isMenuOpen) {
-                showSpeech(BuddyRepository.getRandomComment(currentMode), 4500L)
+                val line = BuddyRepository.getRandomLine(currentMode)
+                showExpressiveLine(line, 4600L)
                 playIdleBob()
             }
-            handler.postDelayed(this, 16000L)
+            handler.postDelayed(this, 14000L)
         }
     }
 
@@ -70,7 +70,8 @@ class SevenOverlayService : Service() {
         loadSavedMode()
         startForegroundSafely()
         createOverlayView()
-        handler.postDelayed(idleRunnable, 4000L)
+        avatarView.startAnimationLoop()
+        handler.postDelayed(idleRunnable, 3500L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -184,17 +185,15 @@ class SevenOverlayService : Service() {
         speechBubble = TextView(this).apply {
             textSize = 12.5f
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            maxWidth = dp(230)
+            maxWidth = dp(235)
             visibility = View.GONE
             elevation = dp(4).toFloat()
         }
         container.addView(speechBubble)
 
-        // Avatar image
-        avatarView = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            layoutParams = LinearLayout.LayoutParams(dp(96), dp(126)).apply {
+        // Living animated avatar view (eyes, brows, mouth & breathing)
+        avatarView = LivingAvatarView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(106), dp(168)).apply {
                 topMargin = dp(4)
             }
         }
@@ -220,7 +219,7 @@ class SevenOverlayService : Service() {
             setPadding(dp(10), dp(10), dp(10), dp(10))
             visibility = View.GONE
             elevation = dp(6).toFloat()
-            layoutParams = LinearLayout.LayoutParams(dp(235), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(238), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(6)
             }
         }
@@ -237,10 +236,10 @@ class SevenOverlayService : Service() {
         currentMode = mode
         saveMode(mode)
 
-        avatarView.setImageResource(mode.avatarResId)
+        avatarView.setBuddyMode(mode)
         avatarView.layoutParams = (avatarView.layoutParams as LinearLayout.LayoutParams).apply {
-            width = if (mode == BuddyMode.KILLER_SEVEN) dp(102) else dp(92)
-            height = if (mode == BuddyMode.KILLER_SEVEN) dp(148) else dp(116)
+            width = if (mode == BuddyMode.KILLER_SEVEN) dp(104) else dp(106)
+            height = if (mode == BuddyMode.KILLER_SEVEN) dp(184) else dp(164)
         }
 
         // Style speech bubble
@@ -263,12 +262,22 @@ class SevenOverlayService : Service() {
         playSwitchAnimation()
 
         if (announce) {
-            val intro = if (mode == BuddyMode.BARBER_SEVEN) {
-                "Wu Liuqi reporting! Da Bo J Hair Salon is open for business!"
+            val introLine = if (mode == BuddyMode.BARBER_SEVEN) {
+                BuddyLine(
+                    text = "Wu Liuqi reporting! Da Bo J Hair Salon is open for business!",
+                    emotion = FacialEmotion.SMUG_GRIN,
+                    lookX = 0.25f,
+                    lookY = -0.15f
+                )
             } else {
-                "Shadow Killer Seven awakened. Thousand Demon Daggers ready."
+                BuddyLine(
+                    text = "Shadow Killer Seven awakened. Thousand Demon Daggers ready.",
+                    emotion = FacialEmotion.COLD_ASSASSIN,
+                    lookX = 0f,
+                    lookY = 0f
+                )
             }
-            showSpeech(intro, 4000L)
+            showExpressiveLine(introLine, 4200L)
         }
     }
 
@@ -280,7 +289,6 @@ class SevenOverlayService : Service() {
             setStroke(dp(2), currentMode.accentColor)
         }
 
-        // Header
         val header = TextView(this).apply {
             text = currentMode.title
             textSize = 13f
@@ -297,7 +305,6 @@ class SevenOverlayService : Service() {
         }
         actionPanel.addView(sub)
 
-        // Switch Buddy Button
         val switchBtn = createPanelButton(
             label = if (currentMode == BuddyMode.BARBER_SEVEN) {
                 "🔄 Switch to Shadow Killer Seven"
@@ -310,7 +317,6 @@ class SevenOverlayService : Service() {
         }
         actionPanel.addView(switchBtn)
 
-        // Bio Actions
         for (action in BuddyRepository.getActions(currentMode)) {
             val btn = createPanelButton(action.label, 0xFF1F2937.toInt()) {
                 isMenuOpen = false
@@ -320,7 +326,6 @@ class SevenOverlayService : Service() {
             actionPanel.addView(btn)
         }
 
-        // Row: Pin Toggle + Random Quote + Hide
         val utilityRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -334,13 +339,21 @@ class SevenOverlayService : Service() {
         val pinBtn = createSmallRowButton(if (isPinned) "📌 Pinned" else "📍 Free Move") {
             isPinned = !isPinned
             rebuildActionPanel()
-            showSpeech(if (isPinned) "Pinned in place!" else "Free drag unlocked!", 2200L)
+            showExpressiveLine(
+                BuddyLine(
+                    text = if (isPinned) "Pinned in place!" else "Free drag unlocked!",
+                    emotion = FacialEmotion.SMUG_GRIN,
+                    lookX = 0f,
+                    lookY = -0.2f
+                ),
+                2200L
+            )
         }
 
         val talkBtn = createSmallRowButton("💬 Talk") {
             isMenuOpen = false
             actionPanel.visibility = View.GONE
-            showSpeech(BuddyRepository.getRandomComment(currentMode), 4500L)
+            showExpressiveLine(BuddyRepository.getRandomLine(currentMode), 4500L)
         }
 
         val closeBtn = createSmallRowButton("✖ Hide") {
@@ -430,7 +443,15 @@ class SevenOverlayService : Service() {
                         isMenuOpen = !isMenuOpen
                         actionPanel.visibility = if (isMenuOpen) View.VISIBLE else View.GONE
                         if (isMenuOpen) {
+                            avatarView.setExpression(
+                                newEmotion = if (currentMode == BuddyMode.BARBER_SEVEN) FacialEmotion.SMUG_GRIN else FacialEmotion.COLD_ASSASSIN,
+                                lookX = 0f,
+                                lookY = 0.35f,
+                                speaking = false
+                            )
                             rebuildActionPanel()
+                        } else {
+                            avatarView.setSpeaking(false)
                         }
                     }
                     true
@@ -440,20 +461,45 @@ class SevenOverlayService : Service() {
         }
     }
 
-    private fun showSpeech(text: String, durationMs: Long) {
-        speechBubble.text = text
+    private fun showExpressiveLine(line: BuddyLine, durationMs: Long) {
+        speechBubble.text = line.text
         speechBubble.visibility = View.VISIBLE
+
+        // Set facial expression, gaze direction & start lip-sync mouth movement
+        avatarView.setExpression(
+            newEmotion = line.emotion,
+            lookX = line.lookX,
+            lookY = line.lookY,
+            speaking = true
+        )
+
+        handler.removeCallbacks(stopMouthRunnable)
         handler.removeCallbacks(hideSpeechRunnable)
+
+        // Stop mouth flapping slightly before bubble fades so final facial expression holds cleanly
+        val speakDuration = (durationMs * 0.65f).toLong().coerceAtLeast(1400L)
+        handler.postDelayed(stopMouthRunnable, speakDuration)
         handler.postDelayed(hideSpeechRunnable, durationMs)
+    }
+
+    private val stopMouthRunnable = Runnable {
+        // Keep the emotion face for a beat while closing the mouth
+        avatarView.setExpression(
+            newEmotion = FacialEmotion.NEUTRAL,
+            lookX = 0f,
+            lookY = 0f,
+            speaking = false
+        )
     }
 
     private val hideSpeechRunnable = Runnable {
         speechBubble.visibility = View.GONE
+        avatarView.setSpeaking(false)
     }
 
     private fun playIdleBob() {
-        ObjectAnimator.ofFloat(avatarView, View.TRANSLATION_Y, 0f, -14f, 0f).apply {
-            duration = 650
+        ObjectAnimator.ofFloat(avatarView, View.TRANSLATION_Y, 0f, -12f, 0f).apply {
+            duration = 620
             start()
         }
     }
@@ -469,7 +515,7 @@ class SevenOverlayService : Service() {
     }
 
     private fun runBuddyAction(action: BuddyAction) {
-        showSpeech(action.quote, 4500L)
+        showExpressiveLine(action.line, 4600L)
         when (action.animationType) {
             "SPIN_DASH" -> {
                 ObjectAnimator.ofFloat(avatarView, View.ROTATION, 0f, 360f).apply {
@@ -502,6 +548,7 @@ class SevenOverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        avatarView.stopAnimationLoop()
         handler.removeCallbacksAndMessages(null)
         rootContainer?.let {
             try {
