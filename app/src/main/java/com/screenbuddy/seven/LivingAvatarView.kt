@@ -168,7 +168,6 @@ class LivingAvatarView(context: Context) : View(context) {
             else -> h * 0.018f
         }
 
-        // Under-eye shadows
         paint.style = Paint.Style.FILL
         paint.color = Color.argb(215, 42, 13, 18)
         canvas.drawOval(
@@ -180,8 +179,8 @@ class LivingAvatarView(context: Context) : View(context) {
             paint
         )
 
-        drawSingleRealisticEye(canvas, leftEyeCx, eyeCy, eyeRx, eyeRy, isLeftEye = true, isCrimson = false)
-        drawSingleRealisticEye(canvas, rightEyeCx, eyeCy, eyeRx, eyeRy, isLeftEye = false, isCrimson = false)
+        drawSingleRealisticEye(canvas, leftEyeCx, eyeCy, eyeRx, eyeRy, isLeftEye = true)
+        drawSingleRealisticEye(canvas, rightEyeCx, eyeCy, eyeRx, eyeRy, isLeftEye = false)
 
         if (emotion == FacialEmotion.LOVE_STRUCK || emotion == FacialEmotion.WARM_CARE) {
             paint.style = Paint.Style.FILL
@@ -204,7 +203,6 @@ class LivingAvatarView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
 
-        // Pulsing violet Xuanwu aura behind portrait
         val pulse = 0.65f + 0.35f * sin(animTick * 1.4f)
         paint.style = Paint.Style.FILL
         paint.shader = RadialGradient(
@@ -222,7 +220,6 @@ class LivingAvatarView(context: Context) : View(context) {
 
         canvas.drawBitmap(killerBaseBitmap, null, RectF(0f, 0f, w, h), paint)
 
-        // Calibrated to new Shadow Killer Seven portrait (334 x 423)
         val leftEyeCx = w * 0.205f
         val leftEyeCy = h * 0.358f
         val rightEyeCx = w * 0.365f
@@ -230,11 +227,8 @@ class LivingAvatarView(context: Context) : View(context) {
         val eyeRx = w * 0.046f
         val eyeRy = h * 0.019f
 
-        // Animated 3D crimson-amber Shadow Killer irises + specular catchlights + blinking eyelids
         drawKillerEye(canvas, leftEyeCx, leftEyeCy, eyeRx, eyeRy, tiltDeg = -10f)
         drawKillerEye(canvas, rightEyeCx, rightEyeCy, eyeRx * 1.08f, eyeRy * 1.08f, tiltDeg = -14f)
-
-        // Animated mouth at calibrated portrait mouth coordinates (0.317w, 0.469h)
         drawAnimatedMouth(canvas, w * 0.317f, h * 0.469f, w * 0.095f, h, 0xFF8C5A52.toInt())
     }
 
@@ -257,7 +251,6 @@ class LivingAvatarView(context: Context) : View(context) {
         val irisCy = cy + currentLookY * (ry * 0.25f)
         val irisR = (ry * 0.92f).coerceAtLeast(rx * 0.42f)
 
-        // Crimson-orange glowing Shadow Killer iris
         paint.style = Paint.Style.FILL
         paint.shader = RadialGradient(
             irisCx, irisCy,
@@ -269,15 +262,12 @@ class LivingAvatarView(context: Context) : View(context) {
         canvas.drawCircle(irisCx, irisCy, irisR, paint)
         paint.shader = null
 
-        // Dark pupil core
         paint.color = 0xFF1F0505.toInt()
         canvas.drawCircle(irisCx, irisCy, irisR * 0.42f, paint)
 
-        // Crisp specular catchlight
         paint.color = Color.WHITE
         canvas.drawCircle(irisCx - irisR * 0.28f, irisCy - irisR * 0.28f, irisR * 0.24f, paint)
 
-        // Blink eyelid
         if (blinkProgress > 0.05f) {
             val lidBottom = (cy - ry) + (ry * 2f) * blinkProgress
             paint.color = 0xFFE8DFD8.toInt()
@@ -298,8 +288,7 @@ class LivingAvatarView(context: Context) : View(context) {
         cy: Float,
         rx: Float,
         ry: Float,
-        isLeftEye: Boolean,
-        isCrimson: Boolean
+        isLeftEye: Boolean
     ) {
         val eyeRect = RectF(cx - rx, cy - ry, cx + rx, cy + ry)
 

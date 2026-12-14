@@ -209,7 +209,6 @@ class SevenOverlayService : Service() {
         }
         container.addView(avatarView)
 
-        // Temporary Persona Badge (sticks for 3.5 seconds when summoned/switched)
         modeBadge = TextView(this).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
@@ -321,7 +320,6 @@ class SevenOverlayService : Service() {
         }
         actionPanel.addView(sub)
 
-        // 1. Switch Buddy Button
         val switchBtn = createPanelButton(
             label = if (currentMode == BuddyMode.BARBER_SEVEN) {
                 "🔄 Switch to Shadow Killer Seven"
@@ -334,7 +332,6 @@ class SevenOverlayService : Service() {
         }
         actionPanel.addView(switchBtn)
 
-        // 2. Signature Bio Actions
         for (action in BuddyRepository.getActions(currentMode)) {
             val btn = createPanelButton(action.label, 0xFF1F2937.toInt()) {
                 isMenuOpen = false
@@ -344,7 +341,6 @@ class SevenOverlayService : Service() {
             actionPanel.addView(btn)
         }
 
-        // 3. Enclosed Collapsible Care & Wellness Tab (prevents menu clutter)
         val careToggleBtn = createPanelButton(
             label = if (isCareExpanded) "💚 Care & Reminders ▴" else "💚 Care & Reminders ▾",
             bgColor = 0xFF065F46.toInt()
@@ -382,7 +378,6 @@ class SevenOverlayService : Service() {
             actionPanel.addView(careContainer)
         }
 
-        // 4. Utility Row (Pin, Talk, Hide)
         val utilityRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(

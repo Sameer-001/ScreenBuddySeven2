@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "Choose your active companion persona. Seven blinks, tracks gaze, and animates his eyebrows & mouth to match every line."
+            text = "Choose your active companion persona. Seven blinks, tracks gaze, animates expressions, and includes collapsible care & hydration reminders."
             textSize = 13.5f
             setTextColor(0xFF9CA3AF.toInt())
             setPadding(0, dp(6), 0, dp(18))
@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
         )
         killerCard = buildPersonaCard(
             mode = BuddyMode.KILLER_SEVEN,
-            bioHighlights = "• Thousand Demon Daggers\n• Xuanwu Rank #1 Aura\n• Instinct Mode Red Glint\n• Ancient Dark Ice"
+            bioHighlights = "• Thousand Demon Daggers\n• Xuanwu Rank #1 Aura\n• Animated Crimson Gaze\n• Care & Stretch Reminders"
         )
 
         val leftParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
